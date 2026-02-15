@@ -1,0 +1,357 @@
+TP3:
+
+I.
+
+1.
+
+J'ai avons généré un fichier de 50 Ko contenant des données aléatoires avec la commande :
+
+dd if=/dev/urandom of=file_bin bs=1k count=50
+
+
+Le fichier obtenu (file_bin) contient des données binaires non lisibles.
+
+
+2. 
+
+Encodage en Base64
+
+J'ai encodé ce fichier avec :
+
+openssl base64 -e -in file_bin -out file_bin_b64
+
+
+Le fichier file_bin_b64 contient uniquement des caractères ASCII imprimables (A–Z, a–z, 0–9, +, / et =).
+
+3. 
+
+Comparaison des tailles
+
+Commande utilisée :
+
+ls -l file_bin*
+
+Le fichier encodé en Base64 est plus volumineux que le fichier binaire original.
+
+Le Base64 encode 3 octets binaires en 4 caractères ASCII.
+Cela entraîne une augmentation de taille d’environ 33 %.
+
+taille encodée ≈ taille originale × 4 / 3
+
+
+Le Base64 n’est donc pas optimal en termes de stockage, mais il est pratique pour la transmission.
+
+4. 
+
+Décodage
+
+Commande utilisée :
+
+openssl base64 -d -in file_bin_b64 -out file_bin2
+
+
+J'ai comparé les fichiers avec :
+
+diff -s file_bin file_bin2
+
+Les fichiers sont identiques.
+
+Cela prouve que l’encodage Base64 est réversible sans perte d’information.
+
+
+----------------------------------------------------------------------------
+II. Exploration autonome
+
+A. Base64
+
+Génération d’un fichier binaire
+Commande utilisée :
+
+dd if=/dev/urandom of=data.bin bs=1k count=100
+
+Vérification de la taille :
+l
+s -l data.bin
+
+
+Le résultat attendu est environ de 100ko
+
+Encodage
+Encodage Base64 :
+
+openssl base64 -e -in data.bin -out data.b64
+
+Affichage du contenu :
+c
+at data.b64
+
+
+Le contenu est composé uniquement de caractères ASCII imprimables.
+
+Comparaison des tailles :
+
+ls -l data.bin data.b64
+
+data.b64 est plus volumineux que data.bin.
+
+Décodage
+Décodage :
+
+openssl base64 -d -in data.b64 -out data_restored.bin
+
+Vérification d’intégrité :
+
+diff -s data.bin data_restored.bin
+
+
+Questions
+
+Base64 est-il un chiffrement ?
+
+Non. Base64 est un encodage, car il ne nécessite aucune clé et est entièrement réversible.
+
+
+Pourquoi la taille change ?
+
+Parce que 3 octets binaires sont encodés en 4 caractères ASCII.
+
+
+Pourcentage d’augmentation ?
+
+Environ 33 %.
+
+
+Méthode rigoureuse pour comparer deux fichiers ?
+
+La commande :
+
+diff -s fichier1 fichier2
+
+
+Chiffrement
+
+Commande utilisée :
+
+openssl enc -e -aes-256-cbc -salt -pbkdf2 -md sha256 -in confidentiel.txt -out confidentiel.enc
+
+Vérification du type :
+
+file confidentiel.enc
+
+
+Résultat : fichier binaire.
+
+Déchiffrement
+
+openssl enc -d -aes-256-cbc -salt -pbkdf2 -md sha256 -in confidentiel.enc -out confidentiel_dechiffre.txt
+
+
+Vérification :
+
+diff -s confidentiel.txt confidentiel_dechiffre.txt
+
+
+Résultat : fichiers identiques.
+
+Analyse
+
+Chiffrement une seconde fois :
+
+openssl enc -e -aes-256-cbc -salt -pbkdf2 -md sha256 -in confidentiel.txt -out confidentiel2.enc
+
+
+Comparaison :
+
+diff confidentiel.enc confidentiel2.enc
+
+
+Les fichiers sont différents.
+
+5️⃣ Questions
+
+Pourquoi les fichiers sont différents ?
+
+Parce qu’un sel aléatoire est généré à chaque chiffrement.
+
+
+
+Rôle du sel ?
+
+Empêcher les rainbow tables
+
+Rendre chaque chiffrement unique
+
+Empêcher la reconnaissance de contenu identique
+
+
+Si une option change au déchiffrement ?
+
+Le déchiffrement échoue ou produit un résultat illisible.
+
+
+Pourquoi PBKDF2 ?
+
+PBKDF2 ralentit la dérivation de clé à partir du mot de passe, rendant les attaques par brute force plus difficiles.
+
+
+Différence encodage / chiffrement ?
+
+Encodage = transformation de format
+Chiffrement = protection avec clé secrète
+
+
+C. Cryptographie asymétrique – RSA
+
+Génération des clés
+Clé privée protégée :
+
+openssl genpkey -algorithm RSA -aes-256-cbc -out rsa_private.pem -pkeyopt rsa_keygen_bits:2048
+
+Extraction clé publique :
+
+openssl rsa -in rsa_private.pem -pubout -out rsa_public.pem
+
+Affichage paramètres clé privée :
+
+openssl rsa -in rsa_private.pem -text -noout
+
+
+On observe :
+
+modulo (n)
+
+exposant public (e)
+
+exposant privé (d)
+
+prime1
+
+prime2
+
+Affichage paramètres clé publique :
+
+openssl rsa -in rsa_public.pem -pubin -text -noout
+
+
+On observe :
+
+modulo (n)
+
+exposant public (e)
+
+Chiffrement asymétrique
+
+Création du fichier :
+
+nano secret.txt
+
+
+Chiffrement :
+
+openssl pkeyutl -encrypt -in secret.txt -inkey rsa_public.pem -pubin -out secret.enc
+
+
+Déchiffrement :
+
+openssl pkeyutl -decrypt -in secret.enc -inkey rsa_private.pem -out secret_dechiffre.txt
+
+Questions
+
+Pourquoi ne jamais partager la clé privée ?
+
+Parce qu’elle permet de déchiffrer et signer.
+Si elle fuit → sécurité compromise.
+
+
+Pourquoi RSA n’est pas adapté aux gros fichiers ?
+
+Très lent
+
+Taille limitée au modulo
+On utilise RSA pour chiffrer une clé AES.
+
+
+Différences clé publique / privée ?
+
+Clé publique :
+
+modulo
+
+exposant public
+
+Clé privée :
+
+modulo
+
+exposant public
+
+exposant privé
+
+nombres premiers
+
+
+Rôle du modulo ?
+
+C’est le produit des deux nombres premiers.
+Il définit la taille et la sécurité de la clé.
+
+
+Pourquoi RSA chiffre une clé AES ?
+
+Parce qu’AES est rapide pour les gros volumes.
+RSA sert à sécuriser l’échange de la clé.
+
+D. Signature numérique
+Création et signature
+
+Création :
+
+nano contrat.txt
+
+
+Empreinte :
+
+openssl dgst -sha256 contrat.txt
+
+
+Signature :
+
+openssl dgst -sha256 -sign rsa_private.pem -out contrat.sig contrat.txt
+
+
+Vérification
+openssl dgst -sha256 -verify rsa_public.pem -signature contrat.sig contrat.txt
+
+
+Résultat :
+
+Verified OK
+
+
+Modification du fichier puis nouvelle vérification :
+
+Résultat :
+
+Verification Failure
+
+Questions:
+
+Que se passe-t-il après modification ?
+
+La vérification échoue.
+
+
+Pourquoi ?
+
+Parce que le hash change.
+
+
+Rôle du hachage ?
+
+Garantir l’intégrité et réduire la taille des données à signer.
+
+
+Différence signature / chiffrement ?
+
+Chiffrement → confidentialité
+Signature → authenticité + intégrité
